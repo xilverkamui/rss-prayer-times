@@ -56,7 +56,7 @@ try {
     file_put_contents($file, json_encode([
         'status' => true,
         'request' => ['path' => "/v3/sholat/jadwal/{$id}/{$tahun}"],
-        'data' => ['id' => $id, 'lokasi' => KOTA, 'daerah' => $daerah, 'jadwal' => [$tahun => $perBulan]],
+        'data' => ['id' => $id, 'lokasi' => KOTA, 'daerah' => $daerah, 'jadwal' => [$tahun => koreksiHijriah($perBulan)]],
     ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     try {
         bacaTahun($tahun);

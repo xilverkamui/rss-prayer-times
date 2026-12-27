@@ -33,3 +33,17 @@ function bacaTahun(int $tahun): array {
     }
     return $hasil;
 }
+
+// API kadang menulis "30 Rajab" lalu "2 Syakban" pada bulan 29 hari; yang benar "1 Syakban"
+function koreksiHijriah(array $perBulan): array {
+    $berikut = '';
+    for ($b = count($perBulan) - 1; $b >= 0; $b--) {
+        for ($h = count($perBulan[$b]['schedule']) - 1; $h >= 0; $h--) {
+            $j = &$perBulan[$b]['schedule'][$h];
+            if (str_starts_with($j['hijri'], '30 ') && str_starts_with($berikut, '2 ')) $j['hijri'] = '1' . substr($berikut, 1);
+            $berikut = $j['hijri'];
+            unset($j);
+        }
+    }
+    return $perBulan;
+}
