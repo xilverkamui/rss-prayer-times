@@ -11,10 +11,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          mkdir -p tmp-probe; cd tmp-probe
-          for u in https://bimasislam.kemenag.go.id/jadwalshalat https://bimasislam.kemenag.go.id/web/jadwalshalat https://bimasislam.kemenag.go.id/jadwal-shalat https://bimasislam.kemenag.go.id/ ; do
-            n=$(echo $u | md5sum | cut -c1-6)
-            curl -sSL -m 40 -c $n.jar -A 'Mozilla/5.0' -w "$u -> %{url_effective} %{http_code} %{size_download}\n" -o $n.html $u >> log.txt 2>&1 || true
-          done
+          mkdir -p tmp-probe/js; cd tmp-probe
+          for f in $(grep -ohE '/_next/static/chunks/[^"\\]*\.js' fbb7b1.html | sort -u); do curl -sSL -m 40 -A 'Mozilla/5.0' -o js/$(basename $f) https://bimasislam.kemenag.go.id$f || true; done
+          curl -sSL -m 40 -A 'Mozilla/5.0' -o robots.txt https://bimasislam.kemenag.go.id/robots.txt || true
           cd ..; git config user.email actions@github.com; git config user.name "GitHub Actions"
-          git add -f tmp-probe; git commit -m probe; git push
+          git add -f tmp-probe; git commit -m probe2; git push
