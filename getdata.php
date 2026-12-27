@@ -1,189 +1,69 @@
 <?php
-// Mendapatkan jadwal untuk 1 tahun penuh dan menyimpannya dalam file JSON
-// Konfigurasi default
-$defaultYear = date('Y') + 1; // Tahun depan
-$defaultCityId = 1638; // ID Kota Surabaya
+// Ambil jadwal sholat setahun (sumber Kemenag, lewat API MyQuran v3) dan simpan ke data/
+// Pemakaian: php getdata.php [tahun]      default: tahun depan
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit('Jalankan lewat command line.'); }
+require __DIR__ . '/jadwal.php';
+date_default_timezone_set('Asia/Jakarta');
 
-// Ambil parameter dari query string
-$year = isset($_GET['year']) ? (int)$_GET['year'] : $defaultYear;
-$cityId = isset($_GET['city_id']) ? (int)$_GET['city_id'] : $defaultCityId;
+const API = 'https://api.myquran.com/v3';
 
-// URL API (untuk mendapatkan nama kota dan jadwal)
-$apiBaseUrl = "https://api.myquran.com/v2/sholat/jadwal/";
-
-// Folder output
-$outputDir = "data/";
-if (!is_dir($outputDir)) {
-    mkdir($outputDir, 0755, true);
+function ambil(string $path): array {
+    for ($i = 1; $i <= 6; $i++) {
+        $isi = @file_get_contents(API . $path, false, stream_context_create(['http' => ['timeout' => 30]]));
+        $json = $isi === false ? null : json_decode($isi, true);
+        if (!empty($json['status']) && !empty($json['data'])) return $json['data'];
+        sleep($i * 10); // termasuk bila terkena batas request API
+    }
+    throw new RuntimeException("Gagal mengambil {$path}");
 }
 
-// Ambil nama kota dari API
-$cityInfoUrl = "{$apiBaseUrl}{$cityId}/{$year}/01"; // Menggunakan bulan Januari sebagai acuan
-$response = file_get_contents($cityInfoUrl);
-if ($response === false) {
-    die("Gagal mendapatkan informasi kota. Periksa ID kota atau koneksi.");
+function formatTanggal(string $tgl): string {
+    $hari = ['Ahad', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+    $bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    $d = new DateTimeImmutable($tgl);
+    return $hari[(int)$d->format('w')] . ', ' . $d->format('j') . ' ' . $bulan[$d->format('n') - 1] . ' ' . $d->format('Y');
 }
 
-$cityInfo = json_decode($response, true);
-if (!$cityInfo || !$cityInfo['status']) {
-    die("Informasi kota tidak valid. Periksa ID kota.");
-}
+try {
+    $tahun = (int)($argv[1] ?? 0) ?: (int)date('Y') + 1;
 
-// Nama kota diambil dari data API
-$defaultCityName = $cityInfo['data']['lokasi'];
+    $kota = array_values(array_filter(ambil('/sholat/kabkota/cari/' . rawurlencode(strtolower(str_replace('KOTA ', '', KOTA)))),
+        fn($k) => $k['lokasi'] === KOTA));
+    if (!$kota) throw new RuntimeException('Kota tidak ditemukan: ' . KOTA);
+    $id = $kota[0]['id'];
 
-// Array untuk menyimpan data jadwal sholat
-$dataOutput = [
-    "status" => true,
-    "request" => [
-        "path" => "/sholat/jadwal/{$cityId}/{$year}"
-    ],
-    "data" => [
-        "id" => $cityId,
-        "lokasi" => $defaultCityName,
-        "daerah" => $cityInfo['data']['daerah'],
-        "jadwal" => [
-            $year => [] // Menyusun jadwal berdasarkan tahun
-        ]
-    ]
-];
-
-
-for ($month = 1; $month <= 12; $month++) {
-    $month = str_pad($month, 2, '0', STR_PAD_LEFT); // Format bulan menjadi 2 digit
-    $url = "{$apiBaseUrl}{$cityId}/{$year}/{$month}";
-
-    // Ambil data dari API
-    $response = file_get_contents($url);
-    if ($response === false) {
-        echo "Gagal mengambil data untuk bulan {$month}. Melanjutkan...\n";
-        continue;
-    }
-
-    // Decode JSON response
-    $data = json_decode($response, true);
-    if (!$data || !$data['status']) {
-        echo "Data tidak valid untuk bulan {$month}. Melanjutkan...\n";
-        continue;
-    }
-
-    // Tambahkan data jadwal untuk bulan ini
-    $dataOutput['data']['jadwal'][$year][] = getSholatJadwal($cityId, $year, $month);
-    
-    // Beri jeda 1 detik agar tidak terlalu banyak permintaan API
-    sleep(1);
-}
-
-// Nama file output
-$cityInFileName = str_replace(" ","-",$defaultCityName);
-$fileName = "{$outputDir}{$year}-{$cityInFileName}.json";
-
-// Simpan data ke file JSON
-if (file_put_contents($fileName, json_encode($dataOutput, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES )) === false) {
-    die("Gagal menyimpan file JSON.");
-}
-
-echo "Data jadwal sholat untuk {$year} telah disimpan di file {$fileName}.\n";
-//print_r ($dataOutput);
-
-// Fungsi untuk mendapatkan tanggal Hijriyah dari API MyQuran
-function getHijriDate($gregorianDate) {
-    $apiUrl = "https://api.myquran.com/v2/cal/hijr/" . $gregorianDate; // Format API untuk mendapatkan Hijriyah
-    $response = file_get_contents($apiUrl);
-    
-    if ($response === false) {
-        return null; // Jika gagal, kembalikan null
-    }
-    
-    // Decode data JSON dari API
-    $data = json_decode($response, true);
-    
-    // Cek apakah data Hijriyah tersedia
-    if (isset($data['data']['date'])) {
-        // Format tanggal Hijriyah menjadi format yang diinginkan
-        return $data['data']['date'][1]; // Mengambil tanggal Hijriyah (misalnya "16 Dzulhijjah 1445 H")
-    }
-
-    return null; // Jika tidak ada data Hijriyah
-}
-
-// Fungsi untuk mendapatkan jadwal dan menambahkan tanggal Hijriyah
-function getSholatJadwal($cityId, $year, $month) {
-    $apiUrl = "https://api.myquran.com/v2/sholat/jadwal/{$cityId}/{$year}/{$month}";
-    echo $apiUrl . "<br>" . PHP_EOL;
-    $response = file_get_contents($apiUrl);
-    
-    if ($response === false) {
-        echo "Gagal mengambil data untuk bulan {$month}. Melanjutkan...\n";
-        return null; // Jika gagal, kembalikan null
-    }
-    
-    // Decode data JSON dari API
-    //print_r ($response);
-    $data = json_decode($response, true);
-    if (!$data || !$data['status']) {
-        echo "Data tidak valid untuk bulan {$month}. Melanjutkan...\n";
-        return null;
-    }
-    //print_r ($data['data']['jadwal']);
-
-    // Cek apakah data jadwal tersedia
-    if (isset($data['data']['jadwal'])) {
-        // Loop untuk menambahkan tanggal Hijriyah ke setiap jadwal
-        foreach ($data['data']['jadwal'] as &$jadwal) {
-            $hijriDate = getHijriDate($jadwal['date']); // Mendapatkan tanggal Hijriyah untuk tanggal tersebut
-            $jadwal['hijri'] = $hijriDate ?? "Tidak tersedia"; // Menambahkan tanggal Hijriyah ke dalam jadwal
+    $daerah = '';
+    $perBulan = [];
+    for ($b = 1; $b <= 12; $b++) {
+        sleep(13); // batas API: 5 request bulanan per menit
+        $data = ambil(sprintf('/sholat/jadwal/%s/%d-%02d?tz=Asia/Jakarta', $id, $tahun, $b));
+        $daerah = $data['prov'];
+        $schedule = [];
+        foreach ($data['jadwal'] as $tgl => $j) {
+            $j['tanggal'] = formatTanggal($tgl);
+            $j['date'] = $tgl;
+            $schedule[] = $j;
         }
+        $perBulan[] = ['month' => $b, 'schedule' => $schedule];
+        echo "{$tahun}-{$b}: " . count($schedule) . " hari\n";
     }
 
-    // Transformasi format tanggal di setiap jadwal
-    $jadwalBulan = array_map(function ($jadwal) {
-        $jadwal['tanggal'] = formatTanggal($jadwal['date']);
-        return $jadwal;
-    }, $data['data']['jadwal']);
-    //print_r ($jadwalBulan);
-    
-    // Tambahkan data jadwal untuk bulan ini
-    return [
-        "month" => (int)$month,
-        //"schedule" => $data['data']['jadwal']
-        "schedule" => $jadwalBulan
-    ];
-
+    // Validasi setelah ditulis; bila tidak lengkap, kembalikan file lama
+    $file = fileJadwal($tahun);
+    $lama = is_file($file) ? file_get_contents($file) : null;
+    file_put_contents($file, json_encode([
+        'status' => true,
+        'request' => ['path' => "/v3/sholat/jadwal/{$id}/{$tahun}"],
+        'data' => ['id' => $id, 'lokasi' => KOTA, 'daerah' => $daerah, 'jadwal' => [$tahun => $perBulan]],
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    try {
+        bacaTahun($tahun);
+    } catch (Throwable $e) {
+        $lama === null ? unlink($file) : file_put_contents($file, $lama);
+        throw $e;
+    }
+    echo "Tersimpan: {$file}\n";
+} catch (Throwable $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
 }
-
-// Fungsi untuk mengubah format tanggal
-function formatTanggal($tanggal) {
-    $hariIndonesia = [
-        "Sunday" => "Ahad",
-        "Monday" => "Senin",
-        "Tuesday" => "Selasa",
-        "Wednesday" => "Rabu",
-        "Thursday" => "Kamis",
-        "Friday" => "Jumat",
-        "Saturday" => "Sabtu"
-    ];
-
-    $bulanIndonesia = [
-        "January" => "Januari",
-        "February" => "Februari",
-        "March" => "Maret",
-        "April" => "April",
-        "May" => "Mei",
-        "June" => "Juni",
-        "July" => "Juli",
-        "August" => "Agustus",
-        "September" => "September",
-        "October" => "Oktober",
-        "November" => "November",
-        "December" => "Desember"
-    ];
-
-    $dateTime = strtotime($tanggal);
-    $hari = date("l", $dateTime);
-    $bulan = date("F", $dateTime);
-
-    return $hariIndonesia[$hari] . ", " . date("j", $dateTime) . " " . $bulanIndonesia[$bulan] . " " . date("Y", $dateTime);
-}
-
-?>
