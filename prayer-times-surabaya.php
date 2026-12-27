@@ -1,101 +1,82 @@
 <?php
-// Website URL containing prayer times
+// Buat RSS jadwal sholat Surabaya untuk hari ini dan besok dari data setahun di folder data/
+// CLI : php prayer-times-surabaya.php output/prayer_times_surabaya.xml [YYYY-MM-DD]
+// Web : prayer-times-surabaya.php (RSS) atau prayer-times-surabaya.php?output=html
+require __DIR__ . '/jadwal.php';
 date_default_timezone_set('Asia/Jakarta');
-$link = 'https://api.aladhan.com/v1/timingsByAddress/{tanggal}?address={alamat}&method=20';
-$address = 'Surabaya,Indonesia';
-$date = date('d-m-Y');
-$link = str_replace('{alamat}',$address,str_replace('{tanggal}',$date,$link));
-$output = 'rss';
-$cache = 'yes';
 
-// Download content from the provided URL
-$html_content = file_get_contents($link);
-$output = isset($_GET['output']) ? $_GET['output'] : 'rss';
-$cache = isset($_GET['$cache']) ? $_GET['$cache'] : 'yes';
+const REPO = 'https://github.com/xilverkamui/rss-prayer-times';
+const FEED = 'https://raw.githubusercontent.com/xilverkamui/rss-prayer-times/main/output/prayer_times_surabaya.xml';
 
-// Getting prayer times from the downloaded HTML script
-$feedLink = htmlspecialchars( 'https://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'], ENT_QUOTES, 'UTF-8' );
-$feedHome = htmlspecialchars( 'https://' . $_SERVER['HTTP_HOST'] . dirname($_SERVER['REQUEST_URI']), ENT_QUOTES, 'UTF-8' );
+function isi(array $j): string {
+    return "
+<strong>{$j['tanggal']}</strong><br>
+<strong>{$j['hijri']}</strong><br>
+Imsak &nbsp; &nbsp;: {$j['imsak']}<br>
+Subuh &nbsp; &nbsp;: {$j['subuh']}<br>
+Dhuhur &nbsp;: {$j['dzuhur']}<br>
+Ashar &nbsp; &nbsp; &nbsp;: {$j['ashar']}<br>
+Maghrib : {$j['maghrib']}<br>
+Isya &nbsp; &nbsp; &nbsp; &nbsp; : {$j['isya']}<br><br>
 
-$prayer_times = json_decode($html_content);
-$city = $address;
-//$date = $prayer_times['Date'];
-$urlParts = parse_url($link);
-$guid = $urlParts['scheme'] . "://". $urlParts['host'] . $urlParts['path'];
-$subuh = $prayer_times->data->timings->Fajr;
-$dhuhur = $prayer_times->data->timings->Dhuhr;
-$ashar = $prayer_times->data->timings->Asr;
-$maghrib = $prayer_times->data->timings->Maghrib;
-$isya = $prayer_times->data->timings->Isha;
-$tanggalHijri = $prayer_times->data->date->hijri->day . " " . $prayer_times->data->date->hijri->month->en . " " . $prayer_times->data->date->hijri->year;
-$pubDate = date('D, d M Y H:i:s O');
-$tanggal = $prayer_times->data->date->readable;
-$day = $prayer_times->data->date->gregorian->weekday->en;
-$dayHijri = $prayer_times->data->date->hijri->weekday->en;
+Ayo sholat berjamaah !";
+}
 
-$content  = '
-<strong>' . $day . ", " . $tanggal . '</strong><br>
-<strong>' . $dayHijri . ", " . $tanggalHijri . '</strong><br>
-Subuh &nbsp; &nbsp;: ' . $subuh . '<br>
-Dhuhur &nbsp;: ' . $dhuhur . '<br>
-Ashar &nbsp; &nbsp; &nbsp;: ' . $ashar . '<br>
-Maghrib : ' . $maghrib . '<br>
-Isya &nbsp; &nbsp; &nbsp; &nbsp; : ' . $isya . '<br><br>
-
-Ayo sholat berjamaah !';
-    
-// Handle output based on the 'filetype' query parameter
-if ($output === 'html') {
-    header('Content-Type: text/html');
-    echo "<html>";
-    //print_r($prayer_times);
-    echo "
-    Link: " . $link . "<br>
-    Feed Link: " . $feedLink . "<br>
-    Feed Home: " . $feedHome . "<br>
-    GUID: " . $guid . "<br>
-    Published Date: " . $pubDate . "<br>
-    City: " . $city . "<br>
-    Date: " . $date . "<br>
-    ";
-    echo $content;
-    echo "</html>";
-} else {
-    // Output as RSS
-    header('Content-type: application/xml');
-    if ($static) {
-        header('Cache-Control: public, max-age=14400');
+function rss(array $daftar): string {
+    $items = '';
+    foreach ($daftar as $j) {
+        // pubDate tetap (awal hari sebelumnya), supaya hasil sama walau dijalankan berkali-kali
+        $pubDate = (new DateTimeImmutable($j['date'] . ' 00:00'))->modify('-1 day')->format(DATE_RSS);
+        $isi = isi($j);
+        $items .= "<item>
+    <title>Jadwal Sholat Surabaya - {$j['tanggal']}</title>
+    <link>" . REPO . "</link>
+    <guid isPermaLink=\"false\">jadwal-sholat-surabaya-{$j['date']}</guid>
+    <pubDate>{$pubDate}</pubDate>
+    <dc:creator>Xilver Kamui</dc:creator>
+    <description><![CDATA[{$isi}]]></description>
+    <content:encoded><![CDATA[{$isi}]]></content:encoded>
+</item>
+";
     }
-
-    
-    echo '<?xml version="1.0" encoding="UTF-8"?> 
-<rss version="2.0" 
+    return '<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"
     xmlns:atom="http://www.w3.org/2005/Atom"
-    xmlns:content="http://purl.org/rss/1.0/modules/content/" 
+    xmlns:content="http://purl.org/rss/1.0/modules/content/"
     xmlns:dc="http://purl.org/dc/elements/1.1/"
-    xmlns:creativeCommons="http://backend.userland.com/creativeCommonsRssModule" 
-    xmlns:media="http://search.yahoo.com/mrss/"
+    xmlns:creativeCommons="http://backend.userland.com/creativeCommonsRssModule"
 >
 <channel>
-<title>Jadwal Waktu Sholat Kota ' . $city . '</title>
-<atom:link href="' . $feedLink . '" rel="self" type="application/rss+xml" />
-<link>' . $feedHome . '</link>
-<description>Jadwal Waktu Sholat Kota ' . $city . '</description>
+<title>Jadwal Waktu Sholat Kota Surabaya</title>
+<atom:link href="' . FEED . '" rel="self" type="application/rss+xml" />
+<link>' . REPO . '</link>
+<description>Jadwal Waktu Sholat Kota Surabaya (sumber: Kemenag)</description>
 <language>id-ID</language>
-<copyright>Copyright ' . date('Y') . '</copyright>
 <creativeCommons:license>http://creativecommons.org/licenses/by-nc-sa/3.0/</creativeCommons:license>
-<item>
-    <title>Jadwal Waktu Sholat Kota ' . $city . '</title>
-    <guid>' . $guid . '</guid>
-    <pubDate>' . $pubDate . '</pubDate>
-    <dc:creator>Xilver Kamui</dc:creator>
-    <description><![CDATA[' . $content . ']]></description>
-    <content:encoded><![CDATA[' . $content . ']]>
-    </content:encoded>
-    <media:content medium="image" url=""/>
-</item>
-
-</channel>
-</rss>';
+' . $items . '</channel>
+</rss>
+';
 }
-?>
+
+$cli = PHP_SAPI === 'cli';
+try {
+    $hariIni = new DateTimeImmutable($cli ? ($argv[2] ?? 'today') : 'today');
+    $daftar = [];
+    foreach ([$hariIni->modify('+1 day'), $hariIni] as $d) { // terbaru di atas
+        $daftar[] = bacaTahun((int)$d->format('Y'))[$d->format('Y-m-d')];
+    }
+    if ($cli) {
+        $xml = rss($daftar);
+        isset($argv[1]) ? file_put_contents($argv[1], $xml) : print($xml);
+    } elseif (($_GET['output'] ?? '') === 'html') {
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<html><body>' . isi($daftar[1]) . '</body></html>';
+    } else {
+        header('Content-Type: application/rss+xml; charset=utf-8');
+        echo rss($daftar);
+    }
+} catch (Throwable $e) {
+    if (!$cli) { http_response_code(500); exit('Jadwal tidak tersedia'); }
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1); // file output lama tidak disentuh
+}

@@ -1,26 +1,23 @@
-# RSS Data for Indonesian Islamic Prayer Times
-This project is a PHP script that retrieves prayer times for a specific location (currently Surabaya) and generates an RSS feed.
+# RSS Jadwal Sholat Surabaya
 
-## Installation
-1. Clone the repository to your local machine:
-   ```bash
-   git clone https://github.com/xilverkamui/rss-prayer-times.git
-   
-2. Navigate to the project directory:
-   ```bash
-   cd islamicfinder-rss-prayer-times
+Feed RSS jadwal sholat Kota Surabaya, mengacu pada data Kemenag.
 
-3. Place the project files in your server's web directory.
-
-OR
-
-Directly copy file `prayer-times-surabaya.php` to your web hosting.
-
-## Usage
-It will display prayer times for Surabaya city today
 ```
-http(s)://[YOUR-DOMAIN]/prayer-times-surabaya.php'
+https://raw.githubusercontent.com/xilverkamui/rss-prayer-times/main/output/prayer_times_surabaya.xml
 ```
 
-## External References
-- [**Al Adhan**](https://aladhan.com/) - External website used to retrieve prayer times.
+## Cara kerja
+1. **Setahun sekali (Desember)**: `data-tahunan.yml` mengambil jadwal tahun depan ke `data/{tahun}-KOTA-SURABAYA.json`.
+2. **Tiap hari**: `rss-surabaya.yml` menyusun feed berisi jadwal hari ini dan besok dari file itu, tanpa memanggil API.
+
+Bila data hilang atau tidak valid, workflow gagal dan feed lama tidak ditimpa.
+
+## Menjalankan manual
+```bash
+php getdata.php 2027
+php prayer-times-surabaya.php output/prayer_times_surabaya.xml
+```
+Di web hosting, salin `prayer-times-surabaya.php`, `jadwal.php`, dan folder `data/`. Tambahkan `?output=html` untuk tampilan HTML.
+
+## Sumber data
+[MyQuran API v3](https://api.myquran.com/), yang bersumber dari Kemenag. Tanggal Hijriah adalah hasil perhitungan kalender dan bisa berbeda dari penetapan sidang isbat.

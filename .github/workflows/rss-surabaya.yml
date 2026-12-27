@@ -1,25 +1,35 @@
 name: Generate RSS Jadwal Sholat Surabaya
 
+# Tidak memanggil API: hanya menyusun feed hari ini + besok dari folder data/.
+# Jadwal besok sudah terbit sehari sebelumnya, jadi aman walau GitHub telat menjalankannya.
 on:
   schedule:
-    - cron: '0 18 * * *' # Menjalankan setiap jam 1 pagi (GMT+7)
+    - cron: '23 22 * * *' # 05:23 WIB
+    - cron: '23 10 * * *' # 17:23 WIB (cadangan)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: commit-main
 
 jobs:
   generate-rss-surabaya:
     runs-on: ubuntu-latest
-
     steps:
-    - name: Checkout Repository
-      uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
-    - name: Run PHP Script and Generate RSS
-      run: 
-        php prayer-times-surabaya.php > output/prayer_times_surabaya.xml
+      - name: Generate RSS
+        run: php prayer-times-surabaya.php output/prayer_times_surabaya.xml
 
-    - name: Commit and Push Changes
-      run: |
-          git config --global user.email "actions@github.com"
-          git config --global user.name "GitHub Actions"
+      - name: Commit bila berubah
+        run: |
+          git config user.email "actions@github.com"
+          git config user.name "GitHub Actions"
           git add output/prayer_times_surabaya.xml
+          git diff --cached --quiet && exit 0
           git commit -m "Update Jadwal Sholat Surabaya RSS file"
           git push
