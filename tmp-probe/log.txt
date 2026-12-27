@@ -1,0 +1,4 @@
+https://bimasislam.kemenag.go.id/jadwalshalat -> https://bimasislam.kemenag.go.id/jadwal-sholat 200 73215
+https://bimasislam.kemenag.go.id/web/jadwalshalat -> https://bimasislam.kemenag.go.id/web/jadwalshalat 404 9643
+https://bimasislam.kemenag.go.id/jadwal-shalat -> https://bimasislam.kemenag.go.id/jadwal-shalat 404 9706
+https://bimasislam.kemenag.go.id/ -> https://bimasislam.kemenag.go.id/ 200 184923
