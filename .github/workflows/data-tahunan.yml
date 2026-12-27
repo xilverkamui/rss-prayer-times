@@ -1,0 +1,52 @@
+name: Ambil Data Jadwal Setahun
+
+on:
+  schedule:
+    - cron: '41 3 30 12 *' # 30 Desember 10:41 WIB: data tahun depan
+    - cron: '41 3 31 12 *' # 31 Desember: cadangan
+  workflow_dispatch:
+    inputs:
+      tahun:
+        description: Tahun yang diambil (kosong = tahun depan)
+        required: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: commit-main
+
+jobs:
+  ambil-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TAHUN: ${{ inputs.tahun }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Ambil data dari MyQuran
+        run: php getdata.php "$TAHUN"
+
+      - name: Commit bila berubah
+        run: |
+          git config user.email "actions@github.com"
+          git config user.name "GitHub Actions"
+          git add data
+          git diff --cached --quiet && exit 0
+          git commit -m "Update data jadwal sholat setahun"
+          git pull --rebase
+          git push
+
+      - name: Ingatkan bila kalender Hijriah tahun depan belum diisi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DEPAN=$(($(TZ=Asia/Jakarta date +%Y) + 1))
+          jq -e --arg y "$DEPAN-12" 'keys | max >= $y' data/awal-bulan-hijriah.json > /dev/null && exit 0
+          JUDUL="Isi awal bulan Hijriah $DEPAN"
+          [ "$(gh issue list --state open --search "$JUDUL in:title" --json number --jq length)" = 0 ] || exit 0
+          gh issue create --title "$JUDUL" --body "Tambahkan tanggal 1 tiap bulan dari Kalender Hijriah Indonesia $DEPAN (Kemenag) ke data/awal-bulan-hijriah.json."
