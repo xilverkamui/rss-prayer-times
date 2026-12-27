@@ -1,0 +1,38 @@
+User-Agent: *
+Allow: /
+Disallow: /admin
+Disallow: /gerbang
+Disallow: /id/admin
+Disallow: /id/gerbang
+Disallow: /en/admin
+Disallow: /en/gerbang
+Disallow: /ar/admin
+Disallow: /ar/gerbang
+Disallow: /api
+
+User-Agent: GPTBot
+Disallow: /admin
+Disallow: /gerbang
+Disallow: /id/admin
+Disallow: /id/gerbang
+Disallow: /en/admin
+Disallow: /en/gerbang
+Disallow: /ar/admin
+Disallow: /ar/gerbang
+Disallow: /api
+
+User-Agent: Google-Extended
+Disallow: /admin
+Disallow: /gerbang
+Disallow: /id/admin
+Disallow: /id/gerbang
+Disallow: /en/admin
+Disallow: /en/gerbang
+Disallow: /ar/admin
+Disallow: /ar/gerbang
+Disallow: /api
+
+User-Agent: CCBot
+Disallow: /
+
+Sitemap: https://bimasislam.kemenag.go.id/sitemap.xml
