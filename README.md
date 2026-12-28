@@ -9,20 +9,20 @@ Tambahkan URL ini ke RSS reader atau aplikasi lain yang bisa membaca RSS:
 https://raw.githubusercontent.com/xilverkamui/rss-prayer-times/main/output/prayer_times_surabaya.xml
 ```
 
-Isinya jadwal satu hari: tanggal Masehi dan Hijriah, imsak, Subuh, Dhuhur, Ashar, Maghrib, dan Isya.
+Isinya dua jadwal, hari ini dan besok. Tiap jadwal memuat tanggal Masehi dan Hijriah, imsak, Subuh, Dhuhur, Ashar, Maghrib, dan Isya.
 
 ## Yang perlu diperhatikan
 - **Hanya untuk Kota Surabaya**, dengan jam dalam WIB.
-- **Jadwal besok terbit malam sebelumnya**, mulai sekitar 18:23 WIB. Setelah itu jadwal hari ini tidak ada lagi di feed, jadi selalu lihat tanggal di judulnya.
+- **Jadwal terbit sehari sebelumnya**, mulai sekitar 00:23 WIB. Item terbaru adalah jadwal besok, jadi selalu lihat tanggal di judulnya.
 - **Waktu terbit tidak pasti.** GitHub Actions bisa telat beberapa jam, jadi feed ini tidak cocok sebagai alarm atau pengingat tepat waktu sholat.
 - **Tanggal Hijriah bisa berbeda dari sidang isbat**, terutama awal Ramadan, Syawal, dan Zulhijah.
 - **Bila feed tidak berganti**, cek tab Actions. Saat data bermasalah, jadwal lama sengaja dipertahankan.
 
 ## Cara kerja
 1. **Setahun sekali (30 Desember)**: `data-tahunan.yml` mengambil jadwal tahun depan ke `data/{tahun}-KOTA-SURABAYA.json`.
-2. **Tiap malam**: `rss-surabaya.yml` mengganti isi feed dengan jadwal besok dari file itu, tanpa memanggil API.
+2. **Tiap hari (00:23 WIB, dengan tiga cadangan)**: `rss-surabaya.yml` mengisi feed dengan jadwal hari ini dan besok dari file itu, tanpa memanggil API.
 
-Bila data hilang atau tidak valid, workflow gagal dan feed lama tidak ditimpa.
+Bila data hari ini hilang atau tidak valid, workflow gagal dan feed lama tidak ditimpa. Bila hanya data besok yang bermasalah, jadwal hari ini tetap terbit dan workflow ditandai gagal.
 
 ## Menjalankan manual
 ```bash

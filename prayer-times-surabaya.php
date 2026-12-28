@@ -1,6 +1,5 @@
 <?php
-// Buat RSS jadwal sholat Surabaya dari data setahun di folder data/. Isi feed: satu jadwal.
-// Sebelum 18:00 WIB = jadwal hari ini, mulai 18:00 = jadwal besok.
+// Buat RSS jadwal sholat Surabaya dari data setahun di folder data/. Isi feed: jadwal hari ini dan besok (WIB).
 // CLI : php prayer-times-surabaya.php output/prayer_times_surabaya.xml ["YYYY-MM-DD HH:MM"]
 // Web : prayer-times-surabaya.php (RSS) atau prayer-times-surabaya.php?output=html
 require __DIR__ . '/jadwal.php';
@@ -18,6 +17,10 @@ function alamat(): array {
     return ["https://github.com/{$repo}", "https://raw.githubusercontent.com/{$repo}/{$branch}/output/prayer_times_surabaya.xml"];
 }
 
+function ambil(DateTimeImmutable $d): array {
+    return bacaTahun((int)$d->format('Y'))[$d->format('Y-m-d')];
+}
+
 function isi(array $j): string {
     $hijri = hijriah($j['date']);
     $hijri = $hijri ? "\n<strong>{$hijri}</strong><br>" : '';
@@ -33,11 +36,10 @@ Isya &nbsp; &nbsp; &nbsp; &nbsp; : {$j['isya']}<br><br>
 Ayo sholat berjamaah !";
 }
 
-function rss(array $j, string $pubDate): string {
-    [$situs, $feed] = alamat();
+function item(array $j, string $situs, string $pubDate): string {
     $isi = isi($j);
     // Judul, link, dan guid unik per tanggal: tiap pembaca/bot mengenali item baru dengan cara berbeda
-    $item = "<item>
+    return "<item>
     <title>Jadwal Sholat Surabaya - {$j['tanggal']}</title>
     <link>{$situs}#{$j['date']}</link>
     <guid isPermaLink=\"false\">jadwal-sholat-surabaya-{$j['date']}</guid>
@@ -47,6 +49,12 @@ function rss(array $j, string $pubDate): string {
     <content:encoded><![CDATA[{$isi}]]></content:encoded>
 </item>
 ";
+}
+
+// $pubDate: fungsi yang mengembalikan waktu terbit untuk satu jadwal
+function rss(array $daftar, callable $pubDate): string {
+    [$situs, $feed] = alamat();
+    $item = implode('', array_map(fn($j) => item($j, $situs, $pubDate($j)), $daftar));
     return '<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0"
     xmlns:atom="http://www.w3.org/2005/Atom"
@@ -69,25 +77,32 @@ function rss(array $j, string $pubDate): string {
 $cli = PHP_SAPI === 'cli';
 try {
     $kini = new DateTimeImmutable($cli ? ($argv[2] ?? 'now') : 'now');
-    $target = $kini->modify((int)$kini->format('G') >= 18 ? '+1 day' : '+0 day');
-    $jadwal = bacaTahun((int)$target->format('Y'))[$target->format('Y-m-d')];
+    $hariIni = $kini->setTime(0, 0);
+    $daftar = [ambil($hariIni)];
+    $gagal = null;
+    try {
+        array_unshift($daftar, ambil($hariIni->modify('+1 day'))); // terbaru di atas
+    } catch (Throwable $e) {
+        $gagal = $e; // mis. data tahun depan belum ada: jadwal hari ini tetap terbit
+    }
 
     if ($cli) {
-        // Jadwal yang sama sudah terbit: pertahankan pubDate-nya, supaya menjalankan ulang tidak mengubah apa pun
+        // Jadwal yang sudah terbit mempertahankan pubDate-nya, supaya menjalankan ulang tidak mengubah apa pun
         $lama = isset($argv[1]) && is_file($argv[1]) ? file_get_contents($argv[1]) : '';
-        $sama = str_contains($lama, "jadwal-sholat-surabaya-{$jadwal['date']}<") && preg_match('~<pubDate>(.*?)</pubDate>~', $lama, $m);
-        $xml = rss($jadwal, $sama ? $m[1] : $kini->format(DATE_RSS));
+        $xml = rss($daftar, fn($j) => preg_match("~jadwal-sholat-surabaya-{$j['date']}</guid>\s*<pubDate>(.*?)</pubDate>~", $lama, $m)
+            ? $m[1] : $kini->format(DATE_RSS));
         isset($argv[1]) ? file_put_contents($argv[1], $xml) : print($xml);
+        if ($gagal) throw $gagal; // tandai gagal supaya ketahuan di tab Actions
     } elseif (($_GET['output'] ?? '') === 'html') {
         header('Content-Type: text/html; charset=utf-8');
-        echo '<html><body>' . isi($jadwal) . '</body></html>';
+        echo '<html><body>' . implode('<hr>', array_map('isi', array_reverse($daftar))) . '</body></html>';
     } else {
         header('Content-Type: application/rss+xml; charset=utf-8');
-        // Tetap per tanggal: awal hari ini, atau 18:00 hari ini untuk jadwal besok
-        echo rss($jadwal, $kini->setTime((int)$kini->format('G') >= 18 ? 18 : 0, 0)->format(DATE_RSS));
+        // Tetap per tanggal: tiap jadwal terbit sehari sebelumnya pukul 00:00
+        echo rss($daftar, fn($j) => (new DateTimeImmutable($j['date']))->modify('-1 day')->format(DATE_RSS));
     }
 } catch (Throwable $e) {
     if (!$cli) { http_response_code(500); exit('Jadwal tidak tersedia'); }
     fwrite(STDERR, $e->getMessage() . "\n");
-    exit(1); // file output lama tidak disentuh
+    exit(1); // bila jadwal hari ini tidak ada, file output lama tidak disentuh
 }
