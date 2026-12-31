@@ -21,6 +21,21 @@ function ambil(DateTimeImmutable $d): array {
     return bacaTahun((int)$d->format('Y'))[$d->format('Y-m-d')];
 }
 
+// Teks polos untuk <description>: Telegram menolak <br> dan &nbsp;, baris baru cukup \n
+function teks(array $j): string {
+    return implode("\n", array_filter([$j['tanggal'], hijriah($j['date'])])) . "
+
+Imsak: {$j['imsak']}
+Subuh: {$j['subuh']}
+Dhuhur: {$j['dzuhur']}
+Ashar: {$j['ashar']}
+Maghrib: {$j['maghrib']}
+Isya: {$j['isya']}
+
+Ayo sholat berjamaah !";
+}
+
+// HTML untuk <content:encoded> dan ?output=html
 function isi(array $j): string {
     $hijri = hijriah($j['date']);
     $hijri = $hijri ? "\n<strong>{$hijri}</strong><br>" : '';
@@ -37,6 +52,7 @@ Ayo sholat berjamaah !";
 }
 
 function item(array $j, string $situs, string $pubDate): string {
+    $teks = teks($j);
     $isi = isi($j);
     // Judul, link, dan guid unik per tanggal: tiap pembaca/bot mengenali item baru dengan cara berbeda
     return "<item>
@@ -45,7 +61,7 @@ function item(array $j, string $situs, string $pubDate): string {
     <guid isPermaLink=\"false\">jadwal-sholat-surabaya-{$j['date']}</guid>
     <pubDate>{$pubDate}</pubDate>
     <dc:creator>Xilver Kamui</dc:creator>
-    <description><![CDATA[{$isi}]]></description>
+    <description><![CDATA[{$teks}]]></description>
     <content:encoded><![CDATA[{$isi}]]></content:encoded>
 </item>
 ";

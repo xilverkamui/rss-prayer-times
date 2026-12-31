@@ -11,6 +11,10 @@ https://raw.githubusercontent.com/xilverkamui/rss-prayer-times/main/output/praye
 
 Isinya dua jadwal, hari ini dan besok. Tiap jadwal memuat tanggal Masehi dan Hijriah, imsak, Subuh, Dhuhur, Ashar, Maghrib, dan Isya.
 
+Isi jadwal tersedia dalam dua format:
+- `description`: teks polos dengan baris baru biasa, untuk bot Telegram.
+- `content:encoded`: HTML dengan `<br>`, untuk RSS reader.
+
 ## Yang perlu diperhatikan
 - **Hanya untuk Kota Surabaya**, dengan jam dalam WIB.
 - **Jadwal terbit sehari sebelumnya**, mulai sekitar 00:23 WIB. Item terbaru adalah jadwal besok, jadi selalu lihat tanggal di judulnya.
